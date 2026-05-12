@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Модернизм и Капром - Москва | Интерактивная карта</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', 'Roboto', 'Helvetica Neue', sans-serif;
+            background: #1a1e2a;
+            color: #eef2ff;
+        }
+
+        #map {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            background: #0f121c;
+        }
+
+        /* панель управления */
+        .control-panel {
+            position: absolute;
+            bottom: 24px;
+            right: 24px;
+            z-index: 1000;
+            background: rgba(18, 22, 35, 0.92);
+            backdrop-filter: blur(12px);
+            border-radius: 20px;
+            padding: 18px 24px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+            min-width: 240px;
+            transition: all 0.2s ease;
+        }
+
+        .control-title {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 500;
+            color: #9ca3af;
+            margin-bottom: 14px;
+            text-align: center;
+        }
+
+        .toggle-group {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            margin-bottom: 8px;
+        }
+
+        .toggle-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+        }
+
+        .toggle-label {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 500;
+            font-size: 1rem;
+        }
+
+        .badge-modern {
+            width: 14px;
+            height: 14px;
+            border-radius: 4px;
+            background: #DA6A6A;
+            box-shadow: 0 0 4px #DA6A6A;
+        }
+
+        .badge-kaprom {
+            width: 14px;
+            height: 14px;
+            border-radius: 4px;
+            background: #7EB1DB;
+            box-shadow: 0 0 4px #7EB1DB;
+        }
+
+        /* toggle switch */
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 48px;
+            height: 24px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #2d3348;
+            transition: 0.2s;
+            border-radius: 34px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 18px;
+            width: 18px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: 0.2s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider {
+            background-color: #DA6A6A;
+        }
+
+        input:checked + .slider.kaprom-slider {
+            background-color: #7EB1DB;
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(24px);
+        }
+
+        .status-badge {
+            font-size: 0.75rem;
+            color: #cbd5e1;
+            margin-top: 12px;
+            text-align: center;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            padding-top: 12px;
+        }
+
+        /* попап для названий */
+        .custom-popup .leaflet-popup-content-wrapper {
+            background: #1e243b;
+            color: #f0f3fa;
+            border-radius: 12px;
+            border-left: 4px solid;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+        }
+
+        .custom-popup .leaflet-popup-tip {
+            background: #1e243b;
+        }
+
+        .popup-name {
+            font-weight: 600;
+            font-size: 1rem;
+            margin: 4px 0;
+        }
+
+        .popup-type {
+            font-size: 0.8rem;
+            opacity: 0.85;
+        }
+
+        /* легенда */
+        .legend-corner {
+            position: absolute;
+            bottom: 24px;
+            left: 24px;
+            z-index: 1000;
+            background: rgba(18, 22, 35, 0.85);
+            backdrop-filter: blur(8px);
+            border-radius: 16px;
+            padding: 10px 16px;
+            font-size: 0.75rem;
+            border: 1px solid rgba(255,255,255,0.1);
+            pointer-events: none;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin: 6px 0;
+        }
+
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 4px;
+        }
+
+        @media (max-width: 640px) {
+            .control-panel { padding: 12px 18px; min-width: 200px; bottom: 16px; right: 16px; }
+            .toggle-label { font-size: 0.85rem; }
+            .legend-corner { bottom: 16px; left: 16px; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="map"></div>
+
+<!-- панель управления -->
+<div class="control-panel">
+    <div class="control-title">СЛОИ ОБЪЕКТОВ</div>
+    <div class="toggle-group">
+        <div class="toggle-item">
+            <div class="toggle-label">
+                <div class="badge-modern"></div>
+                <span>Советский модернизм</span>
+            </div>
+            <label class="switch">
+                <input type="checkbox" id="toggleModern" checked>
+                <span class="slider"></span>
+            </label>
+        </div>
+        <div class="toggle-item">
+            <div class="toggle-label">
+                <div class="badge-kaprom"></div>
+                <span>Капром</span>
+            </div>
+            <label class="switch">
+                <input type="checkbox" id="toggleKaprom" checked>
+                <span class="slider kaprom-slider"></span>
+            </label>
+        </div>
+    </div>
+    <div class="status-badge" id="layerStatus">модернизм + капром активны</div>
+</div>
+
+<!-- легенда -->
+<div class="legend-corner">
+    <div class="legend-item">
+        <div class="legend-color" style="background: #DA6A6A;"></div>
+        <span>Советский модернизм</span>
+    </div>
+    <div class="legend-item">
+        <div class="legend-color" style="background: #7EB1DB;"></div>
+        <span>Капром</span>
+    </div>
+</div>
+
+<script>
+    // инициализация карты (центр Москвы)
+    const map = L.map('map').setView([55.7558, 37.6176], 11);
+
+    // тёмная подложка
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> & CartoDB',
+        subdomains: 'abcd',
+        minZoom: 10,
+        maxZoom: 18,
+        className: 'map-tiles'
+    }).addTo(map);
+
+    // слои
+    let modernLayer = null;
+    let kapromLayer = null;
+
+    const toggleModern = document.getElementById('toggleModern');
+    const toggleKaprom = document.getElementById('toggleKaprom');
+    const statusDiv = document.getElementById('layerStatus');
+
+    // стили
+    function getModernStyle() {
+        return {
+            color: '#DA6A6A',
+            weight: 1.2,
+            fillColor: '#DA6A6A',
+            fillOpacity: 0.7,
+            opacity: 0.95
+        };
+    }
+
+    function getKapromStyle() {
+        return {
+            color: '#7EB1DB',
+            weight: 1.2,
+            fillColor: '#7EB1DB',
+            fillOpacity: 0.7,
+            opacity: 0.95
+        };
+    }
+
+    // попап при клике
+    function bindFeaturePopup(feature, layer, typeName) {
+        if (feature && feature.properties) {
+            let nameValue = feature.properties.name;
+            if (!nameValue || nameValue === "") {
+                nameValue = "Без названия";
+            }
+            let popupContent = `
+                <div class="popup-name">${escapeHtml(nameValue)}</div>
+                <div class="popup-type">${typeName}</div>
+            `;
+            layer.bindPopup(popupContent, {
+                className: 'custom-popup',
+                maxWidth: 260,
+                minWidth: 180
+            });
+        } else {
+            layer.bindPopup(`<div class="popup-name">Объект</div><div class="popup-type">${typeName}</div>`, {
+                className: 'custom-popup'
+            });
+        }
+    }
+
+    function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        });
+    }
+
+    // загрузка слоя модернизма
+    async function loadModernLayer() {
+        try {
+            const response = await fetch('sovmod.geojson');
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status} - sovmod.geojson`);
+            }
+            const data = await response.json();
+            modernLayer = L.geoJSON(data, {
+                style: getModernStyle,
+                onEachFeature: (feature, layer) => {
+                    bindFeaturePopup(feature, layer, 'Советский модернизм');
+                }
+            });
+            if (toggleModern.checked) {
+                modernLayer.addTo(map);
+            }
+            console.log('Слой модернизма загружен, объектов:', data.features?.length || 0);
+        } catch (err) {
+            console.error('Ошибка загрузки sovmod.geojson:', err);
+            modernLayer = null;
+        }
+    }
+
+    // загрузка слоя капром
+    async function loadKapromLayer() {
+        try {
+            const response = await fetch('kaprom.geojson');
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status} - kaprom.geojson`);
+            }
+            const data = await response.json();
+            kapromLayer = L.geoJSON(data, {
+                style: getKapromStyle,
+                onEachFeature: (feature, layer) => {
+                    bindFeaturePopup(feature, layer, 'Капром');
+                }
+            });
+            if (toggleKaprom.checked) {
+                kapromLayer.addTo(map);
+            }
+            console.log('Слой капрома загружен, объектов:', data.features?.length || 0);
+        } catch (err) {
+            console.error('Ошибка загрузки kaprom.geojson:', err);
+            kapromLayer = null;
+        }
+    }
+
+    // обновление статуса
+    function updateStatusText() {
+        const modernOn = toggleModern.checked;
+        const kapromOn = toggleKaprom.checked;
+        if (modernOn && kapromOn) {
+            statusDiv.textContent = 'модернизм + капром активны';
+        } else if (modernOn && !kapromOn) {
+            statusDiv.textContent = 'только советский модернизм';
+        } else if (!modernOn && kapromOn) {
+            statusDiv.textContent = 'только капром';
+        } else {
+            statusDiv.textContent = 'все слои скрыты';
+        }
+    }
+
+    // обработчики переключения
+    function bindToggleEvents() {
+        toggleModern.addEventListener('change', () => {
+            if (modernLayer) {
+                if (toggleModern.checked) {
+                    modernLayer.addTo(map);
+                } else {
+                    modernLayer.remove();
+                }
+            } else {
+                if (toggleModern.checked) {
+                    loadModernLayer().then(() => {
+                        if (toggleModern.checked && modernLayer) modernLayer.addTo(map);
+                        updateStatusText();
+                    });
+                }
+            }
+            updateStatusText();
+        });
+
+        toggleKaprom.addEventListener('change', () => {
+            if (kapromLayer) {
+                if (toggleKaprom.checked) {
+                    kapromLayer.addTo(map);
+                } else {
+                    kapromLayer.remove();
+                }
+            } else {
+                if (toggleKaprom.checked) {
+                    loadKapromLayer().then(() => {
+                        if (toggleKaprom.checked && kapromLayer) kapromLayer.addTo(map);
+                        updateStatusText();
+                    });
+                }
+            }
+            updateStatusText();
+        });
+    }
+
+    // запуск
+    window.addEventListener('load', async () => {
+        await Promise.all([
+            loadModernLayer(),
+            loadKapromLayer()
+        ]);
+        bindToggleEvents();
+        updateStatusText();
+    });
+
+    window.addEventListener('resize', () => {
+        if (map) setTimeout(() => map.invalidateSize(), 100);
+    });
+</script>
+</body>
+</html>
